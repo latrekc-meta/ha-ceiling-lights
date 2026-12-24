@@ -293,13 +293,14 @@ automation:
 `scripts/deploy.sh` deploys the integration with
 [ha-deploy-kit](https://pypi.org/project/ha-deploy-kit/). It copies only
 changed files over SSH and raises a *Restart required* Repairs issue; it
-never restarts Home Assistant itself.
+never restarts Home Assistant by itself.
 
 1. Copy `.env.example` to `.env` and fill in `TARGET`, `HA_BASE_URL` and
    `HA_TOKEN`.
 2. Preview with `scripts/deploy.sh --check`.
-3. Deploy with `scripts/deploy.sh`, then restart Home Assistant when the
-   Repairs issue asks.
+3. Deploy with `scripts/deploy.sh`. When the backend changed, a *Restart
+   required* Repairs issue appears; open it and press **Submit** to restart
+   Home Assistant. Nothing restarts until you submit.
 
 ## Development
 

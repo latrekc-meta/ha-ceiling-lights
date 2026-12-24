@@ -21,7 +21,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    async_register_restart_service(hass, DOMAIN)
+    async_register_restart_service(hass, DOMAIN, fixable=True)
     return True
 
 
