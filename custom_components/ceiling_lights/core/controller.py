@@ -15,7 +15,7 @@ from contextlib import suppress
 from dataclasses import replace
 from typing import Any, Protocol
 
-from .effect import EffectStep, group_step, individual_intro, individual_step
+from .effect import EffectPhase, group_phase, individual_cycle, individual_start
 from .profile import (
     CHANNEL_BRIGHTNESS,
     DOUBLE_PRESS,
@@ -30,7 +30,6 @@ from .profile import (
     ProfileState,
     apply_gesture,
     desired_output,
-    fallback_call,
     mismatched,
     next_effect_mode,
     output_call,
@@ -41,6 +40,10 @@ from .profile import (
 _LOGGER = logging.getLogger(__name__)
 
 TaskFactory = Callable[[Coroutine[Any, Any, None], str], asyncio.Task[None]]
+
+# A Matter command to an unresponsive bulb can take a minute to fail. The wheel
+# output stops waiting after this long; the verify step then resends.
+COMMAND_TIMEOUT = 3.0
 
 
 class LightGateway(Protocol):
@@ -67,6 +70,57 @@ class Clock:
         except TimeoutError:
             return False
         return True
+
+    async def run(self, coro: Coroutine[Any, Any, None], timeout: float) -> bool:
+        """Run the coroutine; cancel it and return False when the timeout passes first."""
+        try:
+            async with asyncio.timeout(timeout):
+                await coro
+        except TimeoutError:
+            return False
+        return True
+
+
+class BulbQueue:
+    """Per-bulb, latest-wins delivery that never blocks the caller.
+
+    Each bulb has at most one command in flight. A newer command for a busy
+    bulb replaces its waiting one, so an unresponsive bulb never builds up a
+    backlog and the other bulbs keep their own pace.
+    """
+
+    def __init__(
+        self,
+        gateway: LightGateway,
+        spawn: Callable[[Coroutine[Any, Any, None], str], None],
+    ) -> None:
+        self._gateway = gateway
+        self._spawn = spawn
+        self._waiting: dict[str, tuple[str, Mapping[str, Any]]] = {}
+        self._busy: set[str] = set()
+        self._idle = asyncio.Event()
+        self._idle.set()
+
+    def send(self, service: str, bulbs: Sequence[str], data: Mapping[str, Any]) -> None:
+        for bulb in bulbs:
+            self._waiting[bulb] = (service, data)
+            if bulb not in self._busy:
+                self._busy.add(bulb)
+                self._idle.clear()
+                self._spawn(self._deliver(bulb), f"deliver to {bulb}")
+
+    async def wait_idle(self) -> None:
+        await self._idle.wait()
+
+    async def _deliver(self, bulb: str) -> None:
+        try:
+            while bulb in self._waiting:
+                service, data = self._waiting.pop(bulb)
+                await self._gateway.async_call(service, (bulb,), data)
+        finally:
+            self._busy.discard(bulb)
+            if not self._busy:
+                self._idle.set()
 
 
 def _default_task_factory(coro: Coroutine[Any, Any, None], name: str) -> asyncio.Task[None]:
@@ -105,6 +159,7 @@ class RoomController:
         self._effect_task: asyncio.Task[None] | None = None
         self._pending: set[asyncio.Task[None]] = set()
         self._stopped = False
+        self._queue = BulbQueue(gateway, self._spawn)
 
     @property
     def state(self) -> ProfileState:
@@ -126,6 +181,10 @@ class RoomController:
             return
         if self._state.effect_mode != EffectMode.OFF:
             self._start_effect(self._state.effect_mode)
+
+    async def async_drain(self, timeout: float) -> None:
+        """Give queued per-bulb commands, such as a restore, time to go out."""
+        await self._clock.run(self._queue.wait_idle(), timeout)
 
     async def async_stop(self) -> None:
         """Cancel every task; lights stay as they are and state stays saved."""
@@ -186,7 +245,14 @@ class RoomController:
 
     async def _send(self, output: Output, bulbs: Sequence[str]) -> None:
         service, data = output_call(output, self.options.transition)
-        await self._gateway.async_call(service, bulbs, data)
+        call = self._gateway.async_call(service, bulbs, data)
+        if not await self._clock.run(call, COMMAND_TIMEOUT):
+            _LOGGER.debug(
+                "%s: light.%s still unconfirmed after %s s; moving on",
+                self.name,
+                service,
+                COMMAND_TIMEOUT,
+            )
 
     async def _output_loop(self) -> None:
         """Latest-wins: gestures made while a command is in flight collapse into one."""
@@ -239,16 +305,11 @@ class RoomController:
         self._start_effect(mode)
 
     async def _restore(self, snapshot: Mapping[str, BulbState | None] | None) -> None:
-        white = self.options.white_kelvin
-        if snapshot is None:
-            service, data = fallback_call(white)
-            await self._gateway.async_call(service, self.lights, data)
-            return
-        calls = []
+        """Queued per bulb, so it follows any effect command still in flight."""
         for bulb in self.lights:
-            service, data = restore_call(snapshot.get(bulb), white)
-            calls.append(self._gateway.async_call(service, (bulb,), data))
-        await asyncio.gather(*calls, return_exceptions=True)
+            capture = None if snapshot is None else snapshot.get(bulb)
+            service, data = restore_call(capture, self.options.white_kelvin)
+            self._queue.send(service, (bulb,), data)
 
     def _start_effect(self, mode: EffectMode) -> None:
         self._effect_task = self._create_task(self._run_effect(mode), f"{self.name} effect")
@@ -261,16 +322,11 @@ class RoomController:
         with suppress(asyncio.CancelledError):
             await task
 
-    async def _send_step(self, step: EffectStep) -> None:
-        await self._gateway.async_call(
-            "turn_on",
-            step.bulbs,
-            {
-                "hs_color": list(step.hs_color),
-                "brightness_pct": step.brightness_pct,
-                "transition": step.transition,
-            },
-        )
+    async def _play(self, phase: EffectPhase) -> None:
+        """Send without waiting for the bulbs, so a slow one never stalls the rhythm."""
+        for call in phase.calls:
+            self._queue.send(call.service, call.bulbs, call.data)
+        await self._clock.sleep(phase.wait)
 
     async def _run_effect(self, mode: EffectMode) -> None:
         if not self.lights:
@@ -278,17 +334,12 @@ class RoomController:
         try:
             if mode == EffectMode.GROUP:
                 while True:
-                    step = group_step(self._rng, self.lights)
-                    await self._send_step(step)
-                    await self._clock.sleep(step.wait)
-            for step in individual_intro(self._rng, self.lights):
-                await self._send_step(step)
-            last: str | None = None
+                    await self._play(group_phase(self._rng, self.lights))
+            for phase in individual_start(self.lights):
+                await self._play(phase)
             while True:
-                step = individual_step(self._rng, self.lights, last)
-                last = step.bulbs[0]
-                await self._send_step(step)
-                await self._clock.sleep(step.wait)
+                for phase in individual_cycle(self._rng, self.lights):
+                    await self._play(phase)
         except asyncio.CancelledError:
             raise
         except Exception:

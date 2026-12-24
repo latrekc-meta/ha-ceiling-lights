@@ -16,7 +16,6 @@ from custom_components.ceiling_lights.core.profile import (
     apply_gesture,
     bulb_matches,
     desired_output,
-    fallback_call,
     mismatched,
     next_effect_mode,
     output_call,
@@ -314,7 +313,6 @@ def test_restore_without_usable_capture_falls_back_to_white(snapshot) -> None:
         {"color_temp_kelvin": 3600, "brightness_pct": 100, "transition": 1.0},
     )
     assert restore_call(snapshot, 3600) == expected
-    assert fallback_call(3600) == expected
 
 
 # Persistence ------------------------------------------------------------------------------

@@ -147,12 +147,17 @@ async def test_select_runs_the_effect_and_restores(hass, clock, living) -> None:
 
     await select(hass, "select.living_room_effect_mode", "individual")
     assert hass.states.get("select.living_room_effect_mode").state == "individual"
-    intro = calls[:3]
-    assert sorted(call.data["entity_id"][0] for call in intro) == LIVING_LIGHTS
-    assert {call.data["transition"] for call in intro} == {1.0}
+    assert [(c.service, c.data) for c in calls] == [
+        ("turn_off", {"entity_id": [light], "transition": 1.0}) for light in LIVING_LIGHTS
+    ]
     await clock.advance(2)
     await flush(hass)
-    assert len(calls) > 4
+    ramp = calls[3:6]
+    assert [call.data["entity_id"] for call in ramp] == [[light] for light in LIVING_LIGHTS]
+    assert {call.data["brightness_pct"] for call in ramp} == {100}
+    await clock.advance(2)
+    await flush(hass)
+    assert len(calls) > 6
 
     count = len(calls)
     await select(hass, "select.living_room_effect_mode", "off")
@@ -182,8 +187,8 @@ async def test_wheel_double_and_triple_press_switch_the_effect(hass, clock, livi
     fire(hass, channels[1], "triple_press", presses=3)
     await flush(hass)
     assert hass.states.get("select.living_room_effect_mode").state == "group"
-    assert calls[-1].data["entity_id"] == LIVING_LIGHTS
-    assert calls[-1].data["transition"] == 2.5
+    assert sorted(c.data["entity_id"][0] for c in calls[-3:]) == LIVING_LIGHTS
+    assert {c.data["transition"] for c in calls[-3:]} == {2.5}
 
 
 async def test_state_survives_a_reload(hass, clock, living, hass_storage) -> None:
@@ -233,8 +238,8 @@ async def test_effect_resumes_after_restart(hass, clock, living, hass_storage) -
     await flush(hass)
 
     assert hass.states.get("select.living_room_effect_mode").state == "group"
-    assert calls[0].data["entity_id"] == LIVING_LIGHTS
-    assert calls[0].data["transition"] == 2.5
+    assert sorted(c.data["entity_id"][0] for c in calls[:3]) == LIVING_LIGHTS
+    assert {c.data["transition"] for c in calls[:3]} == {2.5}
 
     count = len(calls)
     await select(hass, "select.living_room_effect_mode", "off")
@@ -324,7 +329,7 @@ async def test_removing_a_room_restores_its_bulbs_and_forgets_it(hass, clock, ha
     count = len(calls)
     await clock.advance(7)
     await flush(hass)
-    assert all(set(c.data["entity_id"]) == set(BEDROOM_LIGHTS) for c in calls[count:])
+    assert all(set(c.data["entity_id"]) <= set(BEDROOM_LIGHTS) for c in calls[count:])
     assert len(calls) > count
 
 
