@@ -1,0 +1,18 @@
+# Home Assistant framework test environment.
+#
+# Kept separate from requirements-dev.txt because Home Assistant pins a
+# specific Python (3.14 for HA 2026.10). Install into a dedicated venv:
+#   python3.14 -m venv .venv-ha
+#   .venv-ha/bin/pip install -r requirements-ha-test.txt
+# Then run: .venv-ha/bin/python -m pytest
+# (.venv-ha/ is git-ignored like .venv/.)
+
+-r requirements-dev.txt
+homeassistant==2026.10.4
+pytest-homeassistant-custom-component==0.13.375
+pytest-asyncio
+
+# The test plugin patches habluetooth internals that newer releases removed;
+# these are the versions Home Assistant 2026.10.4 ships with.
+habluetooth==7.2.2
+bluetooth-auto-recovery==1.6.4

@@ -1,0 +1,28 @@
+{
+  "entity": {
+    "select": {
+      "effect_mode": {
+        "default": "mdi:string-lights",
+        "state": {
+          "off": "mdi:string-lights-off"
+        }
+      }
+    },
+    "number": {
+      "hue": {
+        "default": "mdi:palette"
+      },
+      "saturation": {
+        "default": "mdi:invert-colors"
+      },
+      "brightness": {
+        "default": "mdi:brightness-6"
+      }
+    }
+  },
+  "services": {
+    "raise_restart_issue": {
+      "service": "mdi:restart-alert"
+    }
+  }
+}
