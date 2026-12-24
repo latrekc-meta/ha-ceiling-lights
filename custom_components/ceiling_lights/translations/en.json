@@ -140,7 +140,15 @@
     },
     "restart_required": {
       "title": "Restart required to finish updating",
-      "description": "New Ceiling Lights files are on disk. Restart Home Assistant to load the updated integration."
+      "description": "New Ceiling Lights files are on disk. Restart Home Assistant to load the updated integration.",
+      "fix_flow": {
+        "step": {
+          "confirm_restart": {
+            "title": "Restart Home Assistant",
+            "description": "Submit to restart Home Assistant now and load the updated Ceiling Lights integration."
+          }
+        }
+      }
     }
   },
   "services": {
