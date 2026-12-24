@@ -1,0 +1,152 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Ceiling Lights",
+        "description": "Adds Ceiling Lights. Then add one room colour profile per room from the integration page."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Ceiling Lights is already set up. Add another room colour profile from the integration page instead."
+    }
+  },
+  "config_subentries": {
+    "room_profile": {
+      "initiate_flow": {
+        "user": "Add room colour profile"
+      },
+      "entry_type": "Room colour profile",
+      "step": {
+        "user": {
+          "title": "Add room colour profile",
+          "description": "Bind one BILRESA scroll wheel (all three channels) to a room's lights. Double press channel 1 for the colour effect.",
+          "data": {
+            "name": "Room name",
+            "wheel": "Scroll wheel",
+            "lights": "Lights"
+          },
+          "data_description": {
+            "name": "Names the room's device and entities, e.g. Living room.",
+            "wheel": "The BILRESA scroll wheel. Channel 1 sets brightness, channel 2 hue, channel 3 saturation.",
+            "lights": "Every bulb the wheel controls. They are always commanded together."
+          },
+          "sections": {
+            "behaviour": {
+              "name": "Wheel behaviour",
+              "description": "Defaults match the usual wheel automation setup.",
+              "data": {
+                "brightness_step": "Brightness step per notch",
+                "hue_step": "Hue step per notch",
+                "saturation_step": "Saturation step per notch",
+                "brightness_floor": "Lowest brightness when scrolling down",
+                "white_kelvin": "White colour temperature",
+                "transition": "Transition",
+                "verify_delay": "Verify delay"
+              },
+              "data_description": {
+                "brightness_step": "Channel 1 changes brightness by this much per notch.",
+                "hue_step": "Channel 2 turns the hue by this much per notch, wrapping at 360°.",
+                "saturation_step": "Channel 3 changes saturation by this much per notch.",
+                "brightness_floor": "Scrolling channel 1 down stops here, so it never switches the lights off. Press channel 1 to switch off.",
+                "white_kelvin": "Used in white mode and by a channel 2 or 3 press (white reset).",
+                "transition": "Transition for every wheel command.",
+                "verify_delay": "After the last gesture, wait this long, then resend once to any bulb that did not follow."
+              }
+            }
+          }
+        },
+        "reconfigure": {
+          "title": "Change room colour profile",
+          "description": "Saving restarts every room profile; a running colour effect continues.",
+          "data": {
+            "name": "Room name",
+            "wheel": "Scroll wheel",
+            "lights": "Lights"
+          },
+          "data_description": {
+            "name": "Names the room's device and entities, e.g. Living room.",
+            "wheel": "The BILRESA scroll wheel. Channel 1 sets brightness, channel 2 hue, channel 3 saturation.",
+            "lights": "Every bulb the wheel controls. They are always commanded together."
+          },
+          "sections": {
+            "behaviour": {
+              "name": "Wheel behaviour",
+              "description": "Defaults match the usual wheel automation setup.",
+              "data": {
+                "brightness_step": "Brightness step per notch",
+                "hue_step": "Hue step per notch",
+                "saturation_step": "Saturation step per notch",
+                "brightness_floor": "Lowest brightness when scrolling down",
+                "white_kelvin": "White colour temperature",
+                "transition": "Transition",
+                "verify_delay": "Verify delay"
+              },
+              "data_description": {
+                "brightness_step": "Channel 1 changes brightness by this much per notch.",
+                "hue_step": "Channel 2 turns the hue by this much per notch, wrapping at 360°.",
+                "saturation_step": "Channel 3 changes saturation by this much per notch.",
+                "brightness_floor": "Scrolling channel 1 down stops here, so it never switches the lights off. Press channel 1 to switch off.",
+                "white_kelvin": "Used in white mode and by a channel 2 or 3 press (white reset).",
+                "transition": "Transition for every wheel command.",
+                "verify_delay": "After the last gesture, wait this long, then resend once to any bulb that did not follow."
+              }
+            }
+          }
+        }
+      },
+      "error": {
+        "name_required": "Enter a room name.",
+        "lights_required": "Choose at least one light.",
+        "wheel_channels_missing": "This device is missing wheel channel(s) {channels}. Choose a BILRESA scroll wheel with all three channels.",
+        "channel_conflict": "Wheel channel(s) {channels} already have an IKEA BILRESA control binding. Delete those bindings first: a room profile uses all three channels.",
+        "wheel_in_use": "Another room colour profile already uses this wheel."
+      },
+      "abort": {
+        "already_configured": "Another room colour profile already uses this wheel."
+      }
+    }
+  },
+  "entity": {
+    "select": {
+      "effect_mode": {
+        "name": "Effect mode",
+        "state": {
+          "off": "Off",
+          "individual": "Individual",
+          "group": "Group"
+        }
+      }
+    },
+    "number": {
+      "hue": {
+        "name": "Hue"
+      },
+      "saturation": {
+        "name": "Saturation"
+      },
+      "brightness": {
+        "name": "Brightness"
+      }
+    }
+  },
+  "issues": {
+    "channel_conflict": {
+      "title": "{room}: wheel channels are bound twice",
+      "description": "Wheel channel(s) {channels} of the {room} room profile also have an IKEA BILRESA control binding, so both react to the same gesture. Delete those bindings in the IKEA BILRESA integration; this warning clears by itself."
+    },
+    "wheel_missing": {
+      "title": "{room}: wheel channels not found",
+      "description": "The scroll wheel of the {room} room profile has no event entity for channel(s) {channels}, so those channels do nothing. Check that the IKEA BILRESA integration is set up, then reconfigure the room profile if the wheel was replaced."
+    },
+    "restart_required": {
+      "title": "Restart required to finish updating",
+      "description": "New Ceiling Lights files are on disk. Restart Home Assistant to load the updated integration."
+    }
+  },
+  "services": {
+    "raise_restart_issue": {
+      "name": "Raise restart issue",
+      "description": "Raise the restart-required repair issue for this integration."
+    }
+  }
+}

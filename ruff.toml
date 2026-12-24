@@ -1,0 +1,9 @@
+target-version = "py313"
+line-length = 100
+extend-exclude = [".venv*"]
+
+[lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[lint.isort]
+known-first-party = ["custom_components"]

@@ -225,3 +225,6 @@ __marimo__/
 
 .vscode
 .plans
+
+# Virtual environments (dev tooling and the Home Assistant test env)
+.venv*/
