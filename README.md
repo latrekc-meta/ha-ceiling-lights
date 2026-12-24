@@ -89,10 +89,22 @@ Channel roles are fixed in this version.
 
 While the effect runs, every other rotation and press is ignored.
 
-- **Individual**: sets each bulb once in shuffled order (random palette
-  colour, brightness 35–100 %, 1 s transition). After that it repeatedly picks
-  one random bulb, never the same one twice in a row, and gives it a random
-  colour at 35–100 % with a 1.2 s transition, waiting 0.7–1.8 s between steps.
+- **Individual**: every bulb gets its own colour, in a repeating cycle of
+  about 13 s. The first cycle starts by fading whatever is lit to dark over 1 s.
+  1. All bulbs are dark for 1 s.
+  2. Each bulb picks a random palette colour. Neighbours (the previous and
+     next bulb in the lights list) never share a colour.
+  3. All bulbs ramp up quickly to 100 % (1 s transition).
+  4. For about 5 s each bulb changes brightness every 2 s on its own
+     schedule, alternating dim (30–50 %) and bright (80–100 %) with a 1.5 s
+     transition, so some bulbs are bright while others are dimmed. The
+     schedules are evenly offset, so commands never go out together (with
+     10 bulbs, one command every 0.2 s), which Thread networks handle well.
+  5. Everything dims slowly to dark (5 s transition), and the cycle repeats
+     with new colours.
+
+  The order of the **Lights** list matters: put the bulbs in the order they
+  sit on the ceiling, so neighbours in the list are neighbours in the room.
 - **Group**: all bulbs together, random colour, 50–100 % brightness, 2.5 s
   transition, waiting 4–7 s between steps.
 - **Palette** (HS, weighted): red (0, 100) ×2, green (120, 100) ×2,
@@ -154,6 +166,12 @@ Bulbs that don't match get the command once more, and only those bulbs. An
 unavailable bulb gets that one retry plus a debug log entry, never a retry
 loop.
 
+A Matter command to an unresponsive bulb can take a minute to fail. The wheel
+stops waiting for a command after 3 s, so one bad bulb never freezes the
+wheel; the verify step then resends to it. Effect commands never wait at all:
+each bulb has at most one command in flight plus the latest one queued, so a
+bad bulb doesn't stall the animation or build up a backlog.
+
 ## Conflicts with BILRESA control bindings
 
 A room profile owns all three channels of its wheel, so a channel should not
@@ -202,6 +220,9 @@ Differences from a typical YAML setup:
   restart restores the bulbs. A `scene.create` snapshot is lost on restart,
   which made the YAML version fall back to white.
 - One failed light call doesn't stop the effect loop.
+- Individual mode is a different animation: a repeating on, flicker and dim
+  cycle with no two neighbouring bulbs in the same colour, instead of
+  recolouring one random bulb at a time.
 - Starting values come from storage, not from `initial:`. A new profile
   starts at hue 27°, saturation 42 %, brightness 100 %, on, white.
 - Brightness 0 % can only be set through the number entity. From there,
@@ -231,7 +252,9 @@ What happens:
 - Scrolling channel 2 up one notch leaves white mode. Saturation 42 % stays
   (it isn't below 20 %), and the bulbs get `hs_color: [37, 42]`.
 - Double pressing channel 1 snapshots the four bulbs and starts the
-  individual effect. Double pressing again restores them.
+  individual effect: they fade to dark, light up in four colours (bulbs 1
+  and 2, 2 and 3, and 3 and 4 always differ), flicker, dim and repeat.
+  Double pressing again restores them.
 
 Starting the effect from an automation:
 

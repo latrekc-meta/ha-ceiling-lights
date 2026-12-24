@@ -48,6 +48,18 @@ class FakeClock:
             await asyncio.gather(waiter, sleeper, return_exceptions=True)
         return waiter in done
 
+    async def run(self, coro, timeout: float) -> bool:
+        task = asyncio.ensure_future(coro)
+        sleeper = asyncio.ensure_future(self.sleep(timeout))
+        try:
+            await asyncio.wait({task, sleeper}, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            sleeper.cancel()
+            if not task.done():
+                task.cancel()
+            await asyncio.gather(task, sleeper, return_exceptions=True)
+        return not task.cancelled()
+
     async def advance(self, seconds: float) -> None:
         target = self.time + seconds
         await settle()
@@ -98,11 +110,16 @@ class FakeGateway:
         self.calls: list[Call] = []
         self.ignore: set[str] = set()
         self.gate: asyncio.Event | None = None
+        # Bulbs whose commands hang, like an unresponsive Matter peer, until released.
+        self.hang: set[str] = set()
+        self.release = asyncio.Event()
 
     async def async_call(self, service: str, bulbs: Sequence[str], data: Mapping[str, Any]) -> None:
         self.calls.append(Call(service, tuple(bulbs), dict(data)))
         if self.gate is not None:
             await self.gate.wait()
+        if self.hang & set(bulbs):
+            await self.release.wait()
         for bulb in bulbs:
             current = self.states.get(bulb)
             if bulb in self.ignore or (current is not None and current.state == "unavailable"):

@@ -286,11 +286,6 @@ def restore_call(snapshot: BulbState | None, white_kelvin: int) -> tuple[str, di
     return "turn_on", data
 
 
-def fallback_call(white_kelvin: int) -> tuple[str, dict[str, Any]]:
-    """Switching the effect off with no snapshot at all: white for every bulb."""
-    return restore_call(None, white_kelvin)
-
-
 # Persistence ---------------------------------------------------------------
 
 

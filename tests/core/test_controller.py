@@ -70,6 +70,11 @@ async def rooms():
         await room.controller.async_stop()
 
 
+def each(service: str, data: dict) -> list[Call]:
+    """Effect commands are delivered per bulb."""
+    return [Call(service, (bulb,), data) for bulb in BULBS]
+
+
 def white(brightness: float) -> dict:
     return {"brightness_pct": brightness, "transition": 0.1, "color_temp_kelvin": 3600}
 
@@ -160,6 +165,18 @@ async def test_unavailable_bulb_gets_one_retry_and_a_debug_log(rooms, caplog) ->
     assert len(room.calls) == 2
 
 
+async def test_hanging_bulb_does_not_stall_the_wheel(rooms, caplog) -> None:
+    caplog.set_level(logging.DEBUG, "custom_components.ceiling_lights")
+    room = rooms(state=ProfileState(brightness=50))
+    room.gateway.hang = {"light.b"}
+    await room.gesture(UP)
+    await room.gesture(UP)
+    assert len(room.calls) == 1  # the first command is still waiting on light.b
+    await room.clock.advance(3.0)
+    assert room.calls[-1] == Call("turn_on", BULBS, white(60))
+    assert "still unconfirmed after 3.0 s" in caplog.text
+
+
 async def test_ignored_gestures_send_nothing(rooms) -> None:
     room = rooms()
     await room.gesture(Gesture(1, "hold"), Gesture(2, "double_press"))
@@ -188,27 +205,50 @@ async def test_double_press_starts_individual_effect_with_snapshot(rooms) -> Non
         "light.c": BulbState("off"),
     }
     assert room.persisted == [True]
-    intro = room.calls[:3]
-    assert sorted(call.bulbs[0] for call in intro) == sorted(BULBS)
-    for call in intro:
-        assert call.data["transition"] == 1.0
-        assert tuple(call.data["hs_color"]) in PALETTE
-        assert 35 <= call.data["brightness_pct"] <= 100
-    assert len(room.calls) == 4  # the first loop step, then a wait
+    # 1. All bulbs off: whatever is lit fades to dark first.
+    assert room.calls == each("turn_off", {"transition": 1.0})
+    assert room.clock.sleeps == [2.0]
+    # 2-3. Then every bulb ramps up quickly in its own colour.
+    await room.clock.advance(2.0)
+    ramp = room.calls[3:]
+    assert [call.bulbs for call in ramp] == [(bulb,) for bulb in BULBS]
+    assert {call.data["brightness_pct"] for call in ramp} == {100}
+    assert {call.data["transition"] for call in ramp} == {1.0}
+    assert all(tuple(call.data["hs_color"]) in PALETTE for call in ramp)
 
 
-async def test_individual_loop_waits_and_never_repeats_a_bulb(rooms) -> None:
+async def test_individual_cycle_repeats_with_neighbours_never_matching(rooms) -> None:
     room = rooms(seed=9)
     await room.gesture(DOUBLE)
-    for _ in range(40):
-        await room.clock.advance(1.8)
-    loop = room.calls[3:]
-    assert len(loop) > 30
-    for previous, call in zip(loop, loop[1:], strict=False):
-        assert len(call.bulbs) == 1
-        assert call.bulbs != previous.bulbs
-        assert call.data["transition"] == 1.2
-    assert all(0.7 <= wait <= 1.8 for wait in room.clock.sleeps)
+    for _ in range(60):
+        await room.clock.advance(0.5)
+    calls = room.calls[3:]
+    dims = [
+        i
+        for i, call in enumerate(calls)
+        if call.service == "turn_off" and (i == 0 or calls[i - 1].service != "turn_off")
+    ]
+    assert len(dims) >= 2  # at least two full cycles in 30 s
+
+    start = 0
+    for dim in dims:
+        cycle = calls[start:dim]
+        ramp, flicker = cycle[:3], cycle[3:]
+        colours = {call.bulbs[0]: call.data["hs_color"] for call in ramp}
+        assert [call.bulbs[0] for call in ramp] == list(BULBS)
+        assert colours["light.a"] != colours["light.b"]
+        assert colours["light.b"] != colours["light.c"]
+        # 4. Staggered dim/bright changes: one bulb per call, in its colour.
+        assert len(flicker) == 8  # offsets 0, 2/3 and 4/3 s: 3 + 3 + 2 changes in 5 s
+        for call in flicker:
+            assert call.data["hs_color"] == colours[call.bulbs[0]]
+            assert call.data["transition"] == 1.5
+        # 5. Then everything dims slowly to dark.
+        assert calls[dim : dim + 3] == each("turn_off", {"transition": 5.0})
+        start = dim + 3
+    assert 6.0 in room.clock.sleeps  # five seconds of dimming, one of darkness
+    flicker_waits = {round(w, 6) for w in room.clock.sleeps if w < 1.0}
+    assert flicker_waits <= {round(2 / 3, 6), round(1 / 3, 6)}  # evenly offset schedules
 
 
 async def test_triple_press_switches_to_group(rooms) -> None:
@@ -216,14 +256,37 @@ async def test_triple_press_switches_to_group(rooms) -> None:
     await room.gesture(DOUBLE)
     await room.gesture(TRIPLE)
     assert room.controller.state.effect_mode == EffectMode.GROUP
-    group = room.calls[-1]
-    assert group.bulbs == BULBS
-    assert group.data["transition"] == 2.5
-    assert 50 <= group.data["brightness_pct"] <= 100
+    group = room.calls[-3:]
+    assert [call.bulbs for call in group] == [(bulb,) for bulb in BULBS]
+    data = group[0].data
+    assert all(call.data == data for call in group)  # all bulbs together
+    assert data["transition"] == 2.5
+    assert 50 <= data["brightness_pct"] <= 100
     before = len(room.calls)
     await room.clock.advance(room.clock.sleeps[-1])
-    assert len(room.calls) == before + 1
+    assert len(room.calls) == before + 3
     assert all(wait in (4, 5, 6, 7) for wait in room.clock.sleeps[-2:])
+
+
+async def test_hanging_bulb_does_not_stall_the_effect_or_pile_up(rooms) -> None:
+    room = rooms(seed=4)
+    room.gateway.hang = {"light.b"}
+    await room.gesture(DOUBLE)
+    for _ in range(60):
+        await room.clock.advance(0.5)
+
+    def sent_to(bulb: str) -> int:
+        return sum(1 for call in room.calls if call.bulbs == (bulb,))
+
+    # About five commands per bulb per 13 s cycle: the rhythm went on for the others.
+    assert sent_to("light.a") >= 10
+    assert sent_to("light.c") >= 10
+    assert sent_to("light.b") == 1  # one stuck command, nothing stacked behind it
+
+    room.gateway.hang = set()
+    room.gateway.release.set()
+    await settle()
+    assert sent_to("light.b") == 2  # only the latest waiting command follows
 
 
 async def test_triple_press_from_off_starts_individual(rooms) -> None:
@@ -285,13 +348,10 @@ async def test_switching_off_without_snapshot_falls_back_to_white(rooms) -> None
     state = ProfileState(effect_mode=EffectMode.GROUP, snapshot=None)
     room = rooms(state=state)
     await room.controller.async_set_effect_mode(EffectMode.OFF)
-    assert room.calls == [
-        Call(
-            "turn_on",
-            BULBS,
-            {"color_temp_kelvin": 3600, "brightness_pct": 100, "transition": 1.0},
-        )
-    ]
+    await settle()
+    assert room.calls == each(
+        "turn_on", {"color_temp_kelvin": 3600, "brightness_pct": 100, "transition": 1.0}
+    )
 
 
 async def test_bulb_unavailable_at_snapshot_comes_back_white(rooms) -> None:
@@ -301,6 +361,7 @@ async def test_bulb_unavailable_at_snapshot_comes_back_white(rooms) -> None:
     room.gateway.states["light.b"] = BulbState("off")
     count = len(room.calls)
     await room.controller.async_set_effect_mode(EffectMode.OFF)
+    await settle()
     restored = {call.bulbs[0]: call for call in room.calls[count:]}
     assert restored["light.b"].data["color_temp_kelvin"] == 3600
     assert restored["light.a"].service == "turn_off"
@@ -330,11 +391,11 @@ async def test_resume_continues_a_persisted_effect_without_new_snapshot(rooms) -
     assert room.calls == []  # waits until Home Assistant has started
     room.controller.resume_effect()
     await settle()
-    assert len(room.calls) == 4
+    assert room.calls == each("turn_off", {"transition": 1.0})
     assert room.controller.state.snapshot == snapshot
     room.controller.resume_effect()  # idempotent
     await settle()
-    assert len(room.calls) == 4
+    assert len(room.calls) == 3
 
 
 async def test_stop_cancels_the_effect_loop(rooms) -> None:

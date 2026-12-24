@@ -30,6 +30,8 @@ STORAGE_VERSION = 1
 SAVE_DELAY = 2.0
 # A wheel event older than this is a restored state, not a gesture.
 EVENT_FRESHNESS = 5.0
+# A deleted room waits at most this long for its bulbs to be restored.
+RESTORE_DRAIN = 5.0
 
 ISSUE_CHANNEL_CONFLICT = "channel_conflict"
 ISSUE_WHEEL_MISSING = "wheel_missing"

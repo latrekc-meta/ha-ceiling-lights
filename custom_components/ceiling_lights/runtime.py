@@ -30,6 +30,7 @@ from .const import (
     EVENT_FRESHNESS,
     ISSUE_CHANNEL_CONFLICT,
     ISSUE_WHEEL_MISSING,
+    RESTORE_DRAIN,
     SAVE_DELAY,
     STORAGE_VERSION,
     SUBENTRY_ROOM_PROFILE,
@@ -285,6 +286,7 @@ class RoomRuntime:
     async def async_removed(self) -> None:
         """The sub-entry was deleted: hand the bulbs back and forget the room."""
         await self.controller.async_set_effect_mode(EffectMode.OFF)
+        await self.controller.async_drain(RESTORE_DRAIN)
         await self.async_shutdown()
         await self.store.async_remove()
         for issue in (ISSUE_CHANNEL_CONFLICT, ISSUE_WHEEL_MISSING):

@@ -28,7 +28,7 @@
           "data_description": {
             "name": "Names the room's device and entities, e.g. Living room.",
             "wheel": "The BILRESA scroll wheel. Channel 1 sets brightness, channel 2 hue, channel 3 saturation.",
-            "lights": "Every bulb the wheel controls. They are always commanded together."
+            "lights": "Every bulb the wheel controls, in the order they sit on the ceiling. Neighbours in this list never share a colour in the individual effect."
           },
           "sections": {
             "behaviour": {
@@ -66,7 +66,7 @@
           "data_description": {
             "name": "Names the room's device and entities, e.g. Living room.",
             "wheel": "The BILRESA scroll wheel. Channel 1 sets brightness, channel 2 hue, channel 3 saturation.",
-            "lights": "Every bulb the wheel controls. They are always commanded together."
+            "lights": "Every bulb the wheel controls, in the order they sit on the ceiling. Neighbours in this list never share a colour in the individual effect."
           },
           "sections": {
             "behaviour": {
