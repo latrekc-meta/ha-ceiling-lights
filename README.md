@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="custom_components/ceiling_lights/brand/dark_logo.png">
+  <img alt="Ceiling Lights" src="custom_components/ceiling_lights/brand/logo.png" height="64">
+</picture>
+
 # Ceiling Lights
 
 A Home Assistant integration that turns an IKEA BILRESA scroll wheel into a
@@ -281,6 +286,10 @@ python3.14 -m venv .venv-ha
 .venv-ha/bin/python -m pytest
 .venv-ha/bin/ruff check . && .venv-ha/bin/ruff format --check .
 ```
+
+The icon is drawn after the IKEA KAJPLATS GU10 colour bulb, hanging from the
+ceiling. Its SVG source is `assets/brand/icon.svg`; Home Assistant serves the
+rendered PNGs from `custom_components/ceiling_lights/brand`.
 
 `core/` holds the Home Assistant-free logic: the profile rules, effect steps
 and the room controller. Tests inject a hand-advanced clock and a seeded

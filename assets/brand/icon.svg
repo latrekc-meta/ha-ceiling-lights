@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <!-- Lens colours as on the colour GU10: red, warm white, green, blue -->
+    <linearGradient id="spectrum" x1="40" y1="0" x2="216" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F0455A"/>
+      <stop offset="0.22" stop-color="#F7A23B"/>
+      <stop offset="0.45" stop-color="#FFF4DC"/>
+      <stop offset="0.7" stop-color="#5BD06A"/>
+      <stop offset="1" stop-color="#3D8BF2"/>
+    </linearGradient>
+    <linearGradient id="fade" x1="0" y1="172" x2="0" y2="252" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="beam-fade">
+      <rect x="0" y="160" width="256" height="96" fill="url(#fade)"/>
+    </mask>
+    <!-- Clear faceted glass: lighter in the middle, darker at the edges -->
+    <linearGradient id="glass" x1="44" y1="0" x2="212" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#AEB8C4"/>
+      <stop offset="0.35" stop-color="#E9EDF2"/>
+      <stop offset="0.55" stop-color="#F7F9FB"/>
+      <stop offset="1" stop-color="#B7C0CB"/>
+    </linearGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#8E98A4"/>
+      <stop offset="0.5" stop-color="#D5DBE2"/>
+      <stop offset="1" stop-color="#8E98A4"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Light falling from the ceiling -->
+  <path d="M 48 168 L 208 168 L 248 252 L 8 252 Z" fill="url(#spectrum)" mask="url(#beam-fade)"/>
+
+  <!-- GU10 pins with their rounded feet, pointing up into the ceiling -->
+  <g fill="url(#metal)" stroke="#6F7A87" stroke-width="3">
+    <rect x="98" y="20" width="12" height="26" rx="2"/>
+    <rect x="146" y="20" width="12" height="26" rx="2"/>
+    <rect x="92" y="10" width="24" height="14" rx="7"/>
+    <rect x="140" y="10" width="24" height="14" rx="7"/>
+  </g>
+
+  <!-- Neck -->
+  <rect x="86" y="42" width="84" height="50" rx="8" fill="url(#glass)" stroke="#7C8794" stroke-width="5"/>
+
+  <!-- Reflector flaring out to the rim -->
+  <path d="M 88 88 L 168 88 C 172 116 204 128 212 150 L 44 150 C 52 128 84 116 88 88 Z"
+        fill="url(#glass)" stroke="#7C8794" stroke-width="5" stroke-linejoin="round"/>
+  <!-- Facets -->
+  <g stroke="#9AA5B2" stroke-width="3" stroke-linecap="round">
+    <path d="M 108 96 L 92 144"/>
+    <path d="M 128 96 L 128 144"/>
+    <path d="M 148 96 L 164 144"/>
+  </g>
+
+  <!-- Rim and glowing lens -->
+  <rect x="36" y="146" width="184" height="16" rx="8" fill="url(#glass)" stroke="#7C8794" stroke-width="5"/>
+  <rect x="44" y="160" width="168" height="14" rx="7" fill="url(#spectrum)"/>
+</svg>

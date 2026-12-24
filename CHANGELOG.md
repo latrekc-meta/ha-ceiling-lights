@@ -19,3 +19,4 @@
 - Refusal of profiles whose wheel channels already have an IKEA BILRESA
   control binding, and a Repairs warning when one is added later.
 - Deployment through ha-deploy-kit (`scripts/deploy.sh`).
+- Integration icon and logo, drawn after the KAJPLATS GU10 colour bulb.
