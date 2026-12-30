@@ -1,5 +1,5 @@
 # Development and deployment tooling.
-ha-deploy-kit==0.6.0
+ha-deploy-kit==0.8.0
 
 # Test and lint tooling.
 pytest
